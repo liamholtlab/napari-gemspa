@@ -4,21 +4,15 @@ A napari plugin for single particle tracking and diffusion analysis.
 
 This is a personal fork of [liamholtlab/napari-gemspa](https://github.com/liamholtlab/napari-gemspa),
 rewritten and maintained by Andrew Bazley. It is published under a separate name
-so it can be installed and tested alongside the original. The intention is to
+so it can be installed and tested alongside the original. After intention is to
 merge these changes back into the lab package once they have been reviewed. See
 [CHANGELOG.md](CHANGELOG.md) for what differs from the original.
 
-You open a time-lapse movie in napari, find the particles in every frame, join
-those detections into trajectories, remove the trajectories you do not want, and
-measure how far the particles moved. The plugin then reports a diffusion
-coefficient and an anomalous exponent for each track and for the dataset as a
+## Overview and what the plugin does
+After opening a time-lapse movie in Napari, the user can track particles or open a previously generated trajectory file.
+The plugin then calculates or reports a diffusion coefficient and an anomalous exponent for each track and for the dataset as a
 whole. Once the settings work on one movie, the same settings can be applied to
 a folder of movies without further input.
-
-It was written for GEM (genetically encoded multimeric nanoparticle) experiments
-but works for any single particle tracking movie.
-
-## What it does
 
 Particle detection and linking use [trackpy](https://soft-matter.github.io/trackpy/).
 The mean squared displacement fitting uses
