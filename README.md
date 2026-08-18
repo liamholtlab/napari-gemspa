@@ -1,168 +1,220 @@
-# napari-gemspa
+# napari-gemspa-bazley
 
-This plugin provides for analysis tools for data from single particle tracking experiments.  It provides an interface for particle localization and tracking using [trackpy](http://soft-matter.github.io/trackpy/dev/index.html).  It also allows for import of tracking data from Mosaic and Trackmate.  These files must be tab/comma delimited text files.  It provides an option to exclude particles/tracks masked with a labels layer.
+A napari plugin for single particle tracking and diffusion analysis.
 
-There are 5 tabs available in the plugin, following the workflow of data analysis:
+This is a personal fork of [liamholtlab/napari-gemspa](https://github.com/liamholtlab/napari-gemspa),
+rewritten and maintained by Andrew Bazley. It is published under a separate name
+so it can be installed and tested alongside the original. After intention is to
+merge these changes back into the lab package once they have been reviewed. See
+[CHANGELOG.md](CHANGELOG.md) for what differs from the original.
 
-1) **New/Open**: open nd2/tiff time-lapse movie files and/or import a tracks layer (from Mosaic, Trackmate or napari-gemspa saved tracks layer)
-2) **Locate**: locate particles with trackpy
-3) **Link**: link particles with trackpy
-4) **Filter Links**: filter links with trackpy
-5) **Analyze**: Perform analysis on tracks from a tracks layer (can be from imported file from step 1 or layer created in step 3)
+## Overview and what the plugin does
+After opening a time-lapse movie in Napari, the user can track particles or open a previously generated trajectory file.
+The plugin then calculates or reports a diffusion coefficient and an anomalous exponent for each track and for the dataset as a
+whole. Once the settings work on one movie, the same settings can be applied to
+a folder of movies without further input.
 
-**Detailed description of features:**
+Particle detection and linking use [trackpy](https://soft-matter.github.io/trackpy/).
+The mean squared displacement fitting uses
+[gemspa-spt](https://pypi.org/project/gemspa-spt/). Everything runs inside
+napari; no other program or command line tool is needed.
 
-1) **New/Open**
+Measurements produced for each track:
 
-![My Image](https://raw.githubusercontent.com/liamholtlab/napari-gemspa/main/screen_shots/1_1.png)
+- Mean squared displacement against time lag
+- Diffusion coefficient (D) from a straight-line fit of MSD against time lag
+- Anomalous exponent (alpha) and generalised coefficient (K) from a log-log fit
+- R-squared for both fits, so you can tell a good fit from a bad one
+- Step size between consecutive frames
+- Radius of gyration
+- Track length and the frames it spans
 
-**Add layer** button will create a blank 2D (no time dimension) layer that is the same height/width as the currently selected image layer.  Alternatively, a labeled mask can be opened from a file.  The labels layer can be used to provide a mask for excluding areas of the image from analysis.
+The same fits are also applied to the ensemble-averaged MSD across all tracks.
 
-Track files from other software or previously saved by GEMspa can also be imported in this pane.  Only tab/comma (.csv/.txt/.tsv) delimited text files are allowed.
+## Installation
 
-**GEMspa** expects these columns in the header: ['track_id', 'frame', 'z', 'y', 'x']
+Requires Python 3.10 or later and napari 0.5 or later.
 
-**Mosaic** expects these columns in the header: ['Trajectory', 'Frame', 'z', 'y', 'x']
+```bash
+pip install napari-gemspa-bazley
+```
 
-**Trackmate** expects these columns in the header: ['TRACK_ID', 'FRAME', 'POSITION_Z', 'POSITION_Y', 'POSITION_X'],
-* 3 rows will be skipped for Trackmate files (assumes data begins at the 4th row after the header)
+Or straight from this repository, which does not require a PyPI release:
 
-**Trackpy** expects these columns in the header: ['particle', 'frame', 'z', 'y', 'x']
+```bash
+pip install git+https://github.com/andrewbazley/napari-gemspa
+```
 
-_(All columns are case and order insensitive)_
+To install from a local checkout:
 
-2) **Locate**
-![My Image](https://raw.githubusercontent.com/liamholtlab/napari-gemspa/main/screen_shots/2_1.png)
+```bash
+pip install -e .
+```
 
-In this tab, adjust the parameters and perform particle localization with [trackpy.locate](http://soft-matter.github.io/trackpy/dev/generated/trackpy.locate.html#trackpy.locate).  To first test out parameters on a single frame, check the "Process only current frame" checkbox.  Please refer to the trackpy documentation for more details on parameters.
+The optional `speed` extra installs numba, which trackpy uses to run particle
+refinement faster:
 
-After localization is performed, a new points layer will be created and particles will be shown circled in red.  In the example, we have used a labels layer to exclude particles outside an ROI (this is optional):
+```bash
+pip install "napari-gemspa-bazley[speed]"
+```
 
-![My Image](https://raw.githubusercontent.com/liamholtlab/napari-gemspa/main/screen_shots/2_2.png)
+Start napari and open the panel from **Plugins > napari-gemspa-bazley > GEMspa**.
 
-In addition, the mass histogram and subpixel bias histograms will be shown for help with adjusting the mass and diameter parameters:
+## Using the plugin
 
-![My Image](https://raw.githubusercontent.com/liamholtlab/napari-gemspa/main/screen_shots/2_3.png)
+The panel has six tabs, in the order you would normally work through them. The
+drop-down menus above the tabs choose which napari layer each step reads from;
+only the ones the current step needs are shown.
 
-3) **Link**
+### Import
 
-![My Image](https://raw.githubusercontent.com/liamholtlab/napari-gemspa/main/screen_shots/3_1.png)
+Opens movies (TIFF, ND2, LSM, STK), labelled masks, and trajectory files saved
+by GEMspa, Mosaic, TrackMate or trackpy. Movies can also be opened through
+napari's own **File > Open** menu.
 
-In this tab, adjust parameters and perform linking with [trackpy.link](http://soft-matter.github.io/trackpy/dev/generated/trackpy.link.html).  Once linking is performed a new tracks layer will be added.  Please refer to the trackpy documentation for more details on parameters.
+A labelled mask restricts the analysis to a region of the image. The Import tab
+can create a blank mask layer for the selected movie, which you then paint using
+napari's label tools.
 
-In addition, scatter plots of mass vs. size and mass vs. eccentricity, as well as the track lengths histogram are shown for help with filtering tracks. (next step)
+### Locate
 
-![My Image](https://raw.githubusercontent.com/liamholtlab/napari-gemspa/main/screen_shots/3_2.png)
+Finds particles in every frame and adds them as a points layer.
 
-4) **Filter**
+- **Diameter** is the only required setting. Give the particle diameter in
+  pixels, rounded up to the nearest odd number.
+- **Min mass** rejects dim detections. Raise it if noise is being picked up.
+- **Frame start** and **Frame end** limit the analysis to part of the movie.
+  Leave both blank to use all frames.
+- **Process only current frame** runs on the frame currently shown in napari,
+  which is the quickest way to check whether the settings are right.
 
-![My Image](https://raw.githubusercontent.com/liamholtlab/napari-gemspa/main/screen_shots/4_1.png)
+A plot of the mass histogram and the sub-pixel bias opens with the results. If
+the sub-pixel histograms have a strong peak at 0 or 0.5, the diameter is
+probably wrong.
 
-In this tab, adjust parameters and filter links from trackpy output.  After filtering, a new layer will be added to napari with the filtered tracks and the same plots as shown in step 4 will be displayed.
+### Link
 
-5) **Analyze**
+Joins detections into trajectories and adds them as a tracks layer.
 
-![My Image](https://raw.githubusercontent.com/liamholtlab/napari-gemspa/main/screen_shots/5_1.png)
-
-In this tab, adjust parameters and perform analysis.  You may process all tracks or enter a track id and deselect the "Process all tracks" check box.  Enter the appropriate parameters for converting pixels to microns and the time lag (in seconds) between frames of the movie.  
-
-GEMspa will calculate the effective diffusion coefficient (D) for each track based on the mean squared displacement values (MSD) for each time-lag using this equation:
-
-![My Image](https://raw.githubusercontent.com/liamholtlab/napari-gemspa/main/screen_shots/5_2.png)
-
-This is the diffusion coefficient with the assumption of Brownian motion.  GEMspa will also calculate the generalized diffusion coefficient and anomalous exponent using this equation:
-
-![My Image](https://raw.githubusercontent.com/liamholtlab/napari-gemspa/main/screen_shots/5_3.png)
-
-The fitting is performed on a log-log scale where the slope corresponds to the anomalous exponent (alpha):
-
-![My Image](https://raw.githubusercontent.com/liamholtlab/napari-gemspa/main/screen_shots/5_4.png)
-
-**Definition of terms:**
-
-![My Image](https://raw.githubusercontent.com/liamholtlab/napari-gemspa/main/screen_shots/5_5.png)
-
-This review: [Manzo et al](https://pubmed.ncbi.nlm.nih.gov/26511974/)  is useful for learning more about these and other analysis methods.
-
-**Min track len for fit**: all tracks less than this length will be excluded from calculations of effective diffusion coefficient and anomalous exponent.
-
-**Max time lag for fit**: GEMspa will fit the MSD up to the max time-lag entered here.  (in frames)
-
-**Fit with error term**: check this box to allow a y-intercept when fitting for effective diffusion coefficient:
-
-![My Image](https://raw.githubusercontent.com/liamholtlab/napari-gemspa/main/screen_shots/5_6.png)
-
-Check these papers by [Martin, et al](https://www.sciencedirect.com/science/article/pii/S0006349502739714) and [Xavier Michalet](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3055791/) for some information on fitting MSD with localization error.
-
-**Rainbow tracks**
-
-GEMspa can output a plot where the tracks are colored by any of the listed quantities.  Check each box that you would like to see.  
-
-For the effective diffusion coefficient and anomalous exponent, set the Min/Max cutoffs for the track color map.  Any tracks at or below the minimum will be colored with the minimum color (blue).  Any tracks at or above the maximum will be colored with the maximum color (red).
-
-![My Image](https://raw.githubusercontent.com/liamholtlab/napari-gemspa/main/screen_shots/5_10.png)
-
-**Plots**
-
-GEMspa will also output summary plots including:
-* Ensemble average MSD shown on linear and log-scale with results from fitting the MSD vs time-lag data from the ensemble average MSD.
-* Track length histogram, Radius of gyration (for full track lengths) histogram, Scatter plot of track length vs. radius of gyration
-
-![My Image](https://raw.githubusercontent.com/liamholtlab/napari-gemspa/main/screen_shots/5_7.png)
-
-![My Image](https://raw.githubusercontent.com/liamholtlab/napari-gemspa/main/screen_shots/5_8.png)
-
-**Tracks data table**
-
-GEMspa will output a table of data in a new pop-up window with data for each track.  This table will only show one line for each track (not one line for every particle position) and it will output the following data:
-* track_id
-* frame_start
-* frame_end
-* radius_gyration: radius of gyration for the full track length (See [Elliot et al](https://doi.org/10.1039/c0cp01805h))
-* track_length
-* D: effective diffusion coefficient
-* E: y-intercept for the fit of MSD for D
-* r_sq (lin): R-squared value for goodness-of-fit for the fit of MSD vs time-lag
-* K: generalized diffusion coefficient
-* a: anomalous exponent (alpha)
-* r_sq (log): R-squared value for goodness-of-fit for the fit of log-log MSD vs. time-lag
-
-![My Image](https://raw.githubusercontent.com/liamholtlab/napari-gemspa/main/screen_shots/5_9.png)
-
-**New tracks layer**
-
-GEMspa will add a new tracks layer and save all data for each track in the properties of the tracks layer.  Save the tracks layer to obtain a tab/comma-delimited text file with all analysis results.  The data included for each track is:
-* track_id
-* frame
-* y: y position in pixels
-* x: x position in pixels
-* frame_start
-* frame_end
-* y (microns): y position in microns
-* x (microns): x position in microns
-* tau: time-lag in seconds
-* MSD: mean squared displacement 
-* t: time in seconds from start of track
-* step_size
-* radius_gyration: radius of gyration at each time point of track (See [Elliot et al](https://doi.org/10.1039/c0cp01805h))
-* track_length
-* D: effective diffusion coefficient
-* E: y-intercept for the fit of MSD for D
-* r_sq (lin): R-squared value for goodness-of-fit for the fit of MSD vs time-lag
-* K: generalized diffusion coefficient
-* a: anomalous exponent (alpha)
-* r_sq (log): R-squared value for goodness-of-fit for the fit of log-log MSD vs. time-lag
-
-To extract this data, save the layer as a tab or comma delimited text file (txt/tsv/csv).  GEMspa will save all track information.
-
-**Analysis for a single track**
-
-GEMspa also provides the option to select a single track and output analysis results.  Detailed information is shown for the selected track, including a plot of the radius of gyration at each time point and a plot of the track itself.  
-
-Here is an example:
-
-![My Image](https://raw.githubusercontent.com/liamholtlab/napari-gemspa/main/screen_shots/5_11.png)
-
-![My Image](https://raw.githubusercontent.com/liamholtlab/napari-gemspa/main/screen_shots/5_12.png)
-
-
+- **Link range** is the furthest a particle may move between frames, in pixels.
+  Too large a value produces incorrect links in crowded images.
+- **Memory** is how many frames a particle may go missing and still be
+  reconnected to the same track.
+- **Min frames** discards trajectories shorter than this.
+
+### Filter
+
+Removes trajectories using the appearance of their particles, averaged over the
+whole track: mass, size and eccentricity, plus a minimum track length. A track
+is kept or removed as a whole, never partly.
+
+### Analyze
+
+Fits the MSD and adds an analyzed tracks layer, a results table and plots.
+
+- **Microns per px** and **Time lag (sec)** are the pixel size and the frame
+  interval. Both are required, and the diffusion coefficients are meaningless
+  without them.
+- **Min track len for fit (frames)** ignores tracks that are too short to fit
+  reliably.
+- **Max time lag for fit (frames)** is how much of the MSD curve to fit. The
+  early part of the curve is the best determined, so this is normally a small
+  number.
+- **Fit with error term** adds a localisation-error offset to the linear fit.
+- **Process all tracks** analyses the whole dataset. Turn it off and give a
+  **Track id** to inspect one trajectory in detail.
+
+The checkboxes at the bottom draw the tracks coloured by a chosen result, such
+as the diffusion coefficient. For D and alpha you can set the range the colour
+scale covers, which makes several movies comparable with each other.
+
+### Batch
+
+Applies the settings from the Locate, Link, Filter and Analyze tabs to every
+movie in a folder. There are no separate settings to fill in here, so what you
+tuned on a single movie is exactly what the batch run uses.
+
+Choose an input folder and an output folder, then run. For each movie the plugin
+writes CSV files named after that movie:
+
+| File | Contents |
+| --- | --- |
+| `<movie>_points.csv` | Every detected particle |
+| `<movie>_tracks.csv` | The filtered trajectories |
+| `<movie>_msd_results.csv` | One row per track with D, alpha and the other measurements |
+| `<movie>_ensemble_fit.csv` | The ensemble-averaged fit for that movie |
+
+Movies in subfolders keep the subfolder name in their output files, so results
+from different conditions cannot overwrite each other. If one movie fails, the
+error is written to the log and the rest are still processed. **Cancel** stops
+after the movie currently being processed.
+
+### Saving and reusing settings
+
+**Save parameters** in the Batch tab writes every field from all four analysis
+tabs to a JSON or YAML file. **Load parameters** puts them back. The file uses
+the same labels as the GUI, so it is readable and can be edited by hand, kept
+alongside the results, or shared with a colleague to reproduce an analysis.
+
+## Saving results
+
+Layers can be saved from napari's **File > Save Selected Layers** menu. Points
+and tracks layers are written as CSV, tab-delimited text or TSV, chosen by the
+file extension.
+
+Two columns are deliberately left blank in saved track files: measurements that
+need a previous frame are blank on the first frame of each track, and the fit
+results are blank for tracks that were too short to fit. This is so the file
+does not report zeros that could be mistaken for measurements.
+
+Result tables and plots opened by the plugin have their own save buttons.
+
+## Notes on performance
+
+- Particle detection is the slowest step. Use **Process only current frame**
+  while choosing settings, and restrict the frame range on long movies.
+- Installing numba (the `speed` extra) makes trackpy noticeably faster.
+- Analysis runs on a background thread, so napari stays usable while it works.
+- Result tables load only the rows on screen, so tables with hundreds of
+  thousands of rows open immediately.
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+pytest
+```
+
+The tests build their own synthetic movies and trajectories, so no sample data
+files are needed. Widget tests use napari's GUI-free `ViewerModel` and run
+headless.
+
+Repository layout:
+
+```
+src/napari_gemspa_bazley/
+  _analysis.py                  MSD and diffusion maths, no GUI code
+  _batch_processor.py           folder processing
+  _gemspa_analyze_widget.py     Analyze tab
+  _gemspa_batch_widget.py       Batch tab
+  _gemspa_data_views.py         plot and table windows
+  _gemspa_file_import_widget.py Import tab and file reading
+  _gemspa_filter_links_widget.py Filter tab
+  _gemspa_link_widget.py        Link tab
+  _gemspa_locate_widget.py      Locate tab
+  _gemspa_plugin.py             the dock widget napari shows
+  _gemspa_widget.py             shared widget and worker base classes
+  _parameters.py                parameter files
+  _reader.py, _writer.py        napari reader and writer contributions
+  napari.yaml                   plugin manifest
+tests/                          test suite
+CHANGELOG.md                    development history
+```
+
+## License
+
+BSD-3-Clause. See [LICENSE](LICENSE).
+
+## Authors
+
+Andrew Bazley and Sarah Keegan, NYU Langone Health.
