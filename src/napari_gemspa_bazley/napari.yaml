@@ -1,0 +1,33 @@
+name: napari-gemspa-bazley
+display_name: GEMspa
+schema_version: 0.2.1
+contributions:
+  commands:
+    - id: napari-gemspa-bazley.get_reader
+      python_name: napari_gemspa_bazley._reader:napari_get_reader
+      title: Open trajectory files and ND2 movies with GEMspa
+    - id: napari-gemspa-bazley.write_points
+      python_name: napari_gemspa_bazley._writer:write_points
+      title: Save points layer data with GEMspa
+    - id: napari-gemspa-bazley.write_tracks
+      python_name: napari_gemspa_bazley._writer:write_tracks
+      title: Save tracks layer data with GEMspa
+    - id: napari-gemspa-bazley.make_gemspa_plugin
+      python_name: napari_gemspa_bazley._gemspa_plugin:GEMspaPlugin
+      title: Open the GEMspa panel
+  readers:
+    - command: napari-gemspa-bazley.get_reader
+      accepts_directories: false
+      filename_patterns: ['*.txt', '*.csv', '*.tsv', '*.nd2']
+  writers:
+    - command: napari-gemspa-bazley.write_points
+      display_name: GEMspa points
+      layer_types: ['points']
+      filename_extensions: ['.csv', '.txt', '.tsv']
+    - command: napari-gemspa-bazley.write_tracks
+      display_name: GEMspa tracks
+      layer_types: ['tracks']
+      filename_extensions: ['.csv', '.txt', '.tsv']
+  widgets:
+    - command: napari-gemspa-bazley.make_gemspa_plugin
+      display_name: GEMspa

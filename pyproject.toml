@@ -1,6 +1,100 @@
 [build-system]
-requires = ["setuptools>=42.0.0", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
-[tool.isort]
-profile = "black"
+[project]
+name = "napari-gemspa-bazley"
+version = "2.0.0"
+description = "Single particle tracking and diffusion analysis in napari (personal fork of napari-gemspa)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Andrew Bazley", email = "andrew.bazley@nyulangone.org" },
+    { name = "Sarah Keegan", email = "sarah.keegan@nyulangone.org" },
+]
+keywords = [
+    "napari",
+    "plugin",
+    "single particle tracking",
+    "MSD",
+    "diffusion",
+    "trackpy",
+    "trackmate",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: napari",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Topic :: Scientific/Engineering :: Image Processing",
+]
+
+dependencies = [
+    "gemspa-spt>=0.0.3",
+    "magicgui>=0.7",
+    "matplotlib>=3.6",
+    "napari>=0.5",
+    "nd2>=0.7",
+    "npe2>=0.7.9",
+    "numpy>=1.24",
+    "pandas>=1.5",
+    "pyyaml>=6",
+    "qtpy>=2.3",
+    "scikit-image>=0.20",
+    "scipy>=1.9",
+    "tifffile>=2022.8.12",
+    "trackpy>=0.6",
+]
+
+[project.optional-dependencies]
+# numba lets trackpy use its faster feature refinement engine
+speed = ["numba>=0.57"]
+testing = [
+    "pytest>=7",
+    "pytest-cov",
+    "pytest-qt",
+]
+dev = [
+    "napari-gemspa-bazley[speed,testing]",
+    "build",
+    "ruff",
+    "twine",
+]
+
+[project.urls]
+Homepage = "https://github.com/andrewbazley/napari-gemspa"
+"Bug Tracker" = "https://github.com/andrewbazley/napari-gemspa/issues"
+Documentation = "https://github.com/andrewbazley/napari-gemspa#readme"
+"Source Code" = "https://github.com/andrewbazley/napari-gemspa"
+"User Support" = "https://github.com/andrewbazley/napari-gemspa/issues"
+"Original Project" = "https://github.com/liamholtlab/napari-gemspa"
+
+[project.entry-points."napari.manifest"]
+napari-gemspa-bazley = "napari_gemspa_bazley:napari.yaml"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+napari_gemspa_bazley = ["napari.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "W"]
